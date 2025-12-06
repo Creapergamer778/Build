@@ -1,0 +1,135 @@
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+local placing = false
+local ghostPart
+local rotationY = 0
+local money = 500
+
+local inventory = {
+	{ Size = Vector3.new(4,1,4), Color = Color3.fromRGB(180,180,100), Cost = 10 },
+	{ Size = Vector3.new(4,1,4), Color = Color3.fromRGB(150,150,150), Cost = 25 }
+}
+local selectedIndex = 1
+
+local ui = Instance.new("ScreenGui", player.PlayerGui)
+
+local buildButton = Instance.new("TextButton", ui)
+buildButton.Size = UDim2.new(0,120,0,60)
+buildButton.Position = UDim2.new(0,20,1,-80)
+
+local rotateButton = Instance.new("TextButton", ui)
+rotateButton.Size = UDim2.new(0,120,0,60)
+rotateButton.Position = UDim2.new(0,150,1,-80)
+
+local deleteButton = Instance.new("TextButton", ui)
+deleteButton.Size = UDim2.new(0,120,0,60)
+deleteButton.Position = UDim2.new(0,280,1,-80)
+
+local nextButton = Instance.new("TextButton", ui)
+nextButton.Size = UDim2.new(0,120,0,60)
+nextButton.Position = UDim2.new(0,410,1,-80)
+
+local moneyLabel = Instance.new("TextLabel", ui)
+moneyLabel.Size = UDim2.new(0,200,0,50)
+moneyLabel.Position = UDim2.new(1,-210,0,10)
+moneyLabel.Text = money
+
+local function createGhost()
+	if ghostPart then ghostPart:Destroy() end
+	local data = inventory[selectedIndex]
+	ghostPart = Instance.new("Part")
+	ghostPart.Size = data.Size
+	ghostPart.Color = data.Color
+	ghostPart.Anchored = true
+	ghostPart.Transparency = 0.6
+	ghostPart.CanCollide = false
+	ghostPart.Parent = workspace
+	ghostPart.Orientation = Vector3.new(0, rotationY, 0)
+end
+
+local function placePart(position)
+	local data = inventory[selectedIndex]
+	if money >= data.Cost then
+		local part = Instance.new("Part")
+		part.Size = data.Size
+		part.Color = data.Color
+		part.Anchored = true
+		part.Position = position
+		part.Orientation = Vector3.new(0, rotationY, 0)
+		part.Parent = workspace
+		money = money - data.Cost
+		moneyLabel.Text = money
+	end
+end
+
+local function deletePart()
+	local ray = workspace.CurrentCamera:ScreenPointToRay(mouse.X, mouse.Y)
+	local origin = ray.Origin
+	local direction = ray.Direction * 100
+	local result = workspace:Raycast(origin, direction)
+	if result and result.Instance and result.Instance:IsA("Part") then
+		result.Instance:Destroy()
+	end
+end
+
+buildButton.MouseButton1Click:Connect(function()
+	placing = not placing
+	if placing then createGhost() else if ghostPart then ghostPart:Destroy() end end
+end)
+
+rotateButton.MouseButton1Click:Connect(function()
+	if placing and ghostPart then
+		rotationY = rotationY + 90
+		if rotationY >= 360 then rotationY = 0 end
+		ghostPart.Orientation = Vector3.new(0, rotationY, 0)
+	end
+end)
+
+deleteButton.MouseButton1Click:Connect(deletePart)
+
+nextButton.MouseButton1Click:Connect(function()
+	selectedIndex = selectedIndex + 1
+	if selectedIndex > #inventory then selectedIndex = 1 end
+	if placing then createGhost() end
+end)
+
+game:GetService("RunService").RenderStepped:Connect(function()
+	if placing and ghostPart then
+		local ray = workspace.CurrentCamera:ScreenPointToRay(mouse.X, mouse.Y)
+		local origin = ray.Origin
+		local direction = ray.Direction * 100
+		local result = workspace:Raycast(origin, direction)
+		if result then
+			local pos = result.Position
+			ghostPart.Position = Vector3.new(
+				math.floor(pos.X/4+0.5)*4,
+				math.floor(pos.Y/1+0.5)*1,
+				math.floor(pos.Z/4+0.5)*4
+			)
+		end
+	end
+end)
+
+mouse.Button1Down:Connect(function()
+	if placing and ghostPart then placePart(ghostPart.Position) end
+end)
+
+local function saveBase()
+	local saved = {}
+	for _, p in pairs(workspace:GetChildren()) do
+		if p:IsA("Part") then table.insert(saved, {p.Position, p.Orientation, p.Size, p.Color}) end
+	end
+	return saved
+end
+
+local function loadBase(saved)
+	for _, data in pairs(saved) do
+		local part = Instance.new("Part")
+		part.Position = data[1]
+		part.Orientation = data[2]
+		part.Size = data[3]
+		part.Color = data[4]
+		part.Anchored = true
+		part.Parent = workspace
+	end
+end
